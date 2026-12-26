@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pranix | بررسی رایگان سایت شما</title>
+<meta name="description" content="آدرس سایت خود را وارد کنید و گزارش سئو، سرعت، موبایل، امنیت و دسترس‌پذیری را همراه با راهکار بهبود بگیرید.">
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#17202a;--muted:#5d6b7a;--line:#e3e7ec;--accent:#3346d3;--ok:#147a46;--warn:#9a6200;--bad:#c0312b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.9 Vazirmatn,IRANSans,Tahoma,system-ui,sans-serif}
+  main{max-width:760px;margin:auto;padding:32px 16px 64px}
+  h1{font-size:1.7rem;margin:0 0 4px;text-align:center}
+  .sub{text-align:center;color:var(--muted);margin:0 0 24px}
+  form{display:flex;gap:8px;flex-wrap:wrap}
+  input{flex:1;min-width:220px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;font:inherit;direction:ltr;text-align:left}
+  button,.cta{padding:12px 24px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
+  button:disabled{opacity:.6}
+  :focus-visible{outline:3px solid #8b9bff;outline-offset:2px}
+  #status{text-align:center;margin:20px 0;min-height:1.9em}
+  #status.err{color:var(--bad)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px}
+  .center{text-align:center}
+  .contacts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  .big{font-size:3.2rem;font-weight:700;line-height:1.3}
+  .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px}
+  .cats div{border:1px solid var(--line);border-radius:10px;padding:8px}
+  .cats b{display:block;font-size:1.4rem}
+  .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+  .item{border-right:5px solid currentColor}
+  .item h3{margin:0 0 6px;font-size:1rem}
+  .item p{margin:4px 0;color:var(--ink)}
+  .tag{font-size:.8rem;color:var(--muted)}
+  h2{font-size:1.15rem;margin:28px 0 10px}
+  .url{direction:ltr;unicode-bidi:isolate;word-break:break-all}
+  @media print{form,button,#status,#foot{display:none}body{background:#fff}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+  <h1>pranix</h1>
+  <p class="sub">آدرس سایتتان را وارد کنید تا بررسی شود و راهکار بهتر شدنش را بگیرید</p>
+  <form id="f">
+    <input id="u" aria-label="آدرس سایت" placeholder="example.com" autocomplete="url" required>
+    <button id="b">بررسی سایت</button>
+  </form>
+  <p id="status" role="status"></p>
+  <div id="out"></div>
+  <footer id="foot" class="center"></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const fa = n => n.toLocaleString('fa-IR');
+const faText = s => s;
+const iso = s => s.replace(/<[^>]*>/g, m => '\u2066' + m + '\u2069');
+const level = s => s >= 90 ? 'ok' : s >= 50 ? 'warn' : 'bad';
+const PHONE = '09391321004', INSTAGRAM = 'pranix.web';
+
+// کلید رایگان PageSpeed را بین دو گیومه بگذارید
+const API_KEY = '';
+const CATS = { performance: 'سرعت', seo: 'سئو', accessibility: 'دسترس‌پذیری', 'best-practices': 'استانداردها و امنیت' };
+// شناسهٔ مورد: [عنوان مشکل، راهکار]
+const FA = {
+ 'first-contentful-paint':['اولین محتوا دیر نمایش داده می‌شود','پاسخ سرور را سریع‌تر و فایل‌های مسدودکنندهٔ نمایش را کم کنید.'],
+ 'largest-contentful-paint':['محتوای اصلی صفحه دیر نمایش داده می‌شود','تصویر اصلی را فشرده (WebP/AVIF) و با اولویت بالا بارگذاری کنید.'],
+ 'speed-index':['صفحه به‌کندی کامل می‌شود','CSS و JS اولیه را سبک کنید.'],
+ 'total-blocking-time':['جاوااسکریپت صفحه را قفل می‌کند','اسکریپت‌های سنگین را حذف، تقسیم یا با تأخیر اجرا کنید.'],
+ 'cumulative-layout-shift':['چیدمان صفحه هنگام بارگذاری می‌پرد','برای تصاویر و بنرها ابعاد ثابت تعیین کنید.'],
+ 'interactive':['صفحه دیر قابل استفاده می‌شود','حجم جاوااسکریپت را کم کنید.'],
+ 'server-response-time':['پاسخ سرور کند است','کش، هاست بهتر یا CDN استفاده کنید.'],
+ 'document-latency-insight':['دریافت صفحهٔ اصلی کند است','ریدایرکت‌ها را حذف، فشرده‌سازی را فعال و سرور را سریع‌تر کنید.'],
+ 'render-blocking-resources':['فایل‌هایی نمایش صفحه را متوقف می‌کنند','CSS حیاتی را درون‌خطی و اسکریپت‌ها را defer کنید.'],
+ 'render-blocking-insight':['فایل‌هایی نمایش صفحه را متوقف می‌کنند','CSS حیاتی را درون‌خطی و اسکریپت‌ها را defer کنید.'],
+ 'image-delivery-insight':['تصاویر سنگین‌تر از نیاز هستند','تصاویر را فشرده، هم‌اندازهٔ نمایش و با فرمت WebP/AVIF ارائه کنید.'],
+ 'lcp-discovery-insight':['تصویر اصلی دیر شناسایی می‌شود','آن را lazy نکنید و fetchpriority="high" بدهید.'],
+ 'lcp-breakdown-insight':['مراحل نمایش محتوای اصلی کند است','پاسخ سرور و حجم تصویر اصلی را بهتر کنید.'],
+ 'cache-insight':['کش مرورگر درست تنظیم نشده','برای فایل‌های ثابت Cache-Control طولانی بگذارید.'],
+ 'font-display-insight':['فونت‌ها نمایش متن را عقب می‌اندازند','در @font-face مقدار font-display: swap بگذارید.'],
+ 'cls-culprits-insight':['عناصری باعث پرش چیدمان می‌شوند','برای آن‌ها از قبل جا رزرو کنید.'],
+ 'dom-size-insight':['ساختار صفحه بیش از حد بزرگ است','عناصر و لایه‌های اضافی را کم کنید.'],
+ 'network-dependency-tree-insight':['زنجیرهٔ درخواست‌ها طولانی است','فایل‌های مهم را preload و وابستگی‌ها را کم کنید.'],
+ 'unused-javascript':['جاوااسکریپت استفاده‌نشده بارگذاری می‌شود','افزونه‌های اضافی را حذف و کد را تقسیم کنید.'],
+ 'unused-css-rules':['CSS استفاده‌نشده بارگذاری می‌شود','استایل‌های اضافی را حذف کنید.'],
+ 'unminified-javascript':['فایل‌های JS فشرده نشده‌اند','آن‌ها را minify کنید.'],
+ 'unminified-css':['فایل‌های CSS فشرده نشده‌اند','آن‌ها را minify کنید.'],
+ 'total-byte-weight':['حجم کل صفحه زیاد است','تصاویر، ویدیو و اسکریپت‌ها را سبک کنید.'],
+ 'bootup-time':['اجرای جاوااسکریپت طولانی است','اسکریپت‌های غیرضروری را حذف کنید.'],
+ 'mainthread-work-breakdown':['پردازش مرورگر زیاد است','JS و انیمیشن‌های سنگین را کم کنید.'],
+ 'document-title':['صفحه عنوان ندارد','تگ <title> گویا بنویسید.'],
+ 'meta-description':['توضیحات متا ندارد','برای صفحه یک توضیح یکتا بنویسید.'],
+ 'link-text':['متن بعضی لینک‌ها گویا نیست','به‌جای «اینجا کلیک کنید» مقصد لینک را بنویسید.'],
+ 'crawlable-anchors':['بعضی لینک‌ها برای گوگل قابل دنبال کردن نیست','برای لینک‌ها href واقعی بگذارید.'],
+ 'is-crawlable':['صفحه از ثبت در گوگل منع شده','noindex یا مسدودیت robots را بررسی کنید.'],
+ 'robots-txt':['فایل robots.txt ایراد دارد','دستورهای فایل را اصلاح کنید.'],
+ 'canonical':['آدرس canonical ایراد دارد','یک canonical درست تعریف کنید.'],
+ 'hreflang':['تگ hreflang ایراد دارد','کد زبان و آدرس‌ها را اصلاح کنید.'],
+ 'http-status-code':['کد پاسخ صفحه خطاست','صفحه باید کد 200 برگرداند.'],
+ 'image-alt':['تصاویر متن جایگزین ندارند','برای تصاویر alt توصیفی بنویسید.'],
+ 'link-name':['بعضی لینک‌ها نام ندارند','به لینک‌های آیکونی aria-label بدهید.'],
+ 'button-name':['بعضی دکمه‌ها نام ندارند','متن یا aria-label اضافه کنید.'],
+ 'label':['فیلدهای فرم برچسب ندارند','برای هر فیلد label بگذارید.'],
+ 'color-contrast':['کنتراست رنگ متن کم است','رنگ متن و پس‌زمینه را متمایزتر کنید.'],
+ 'heading-order':['ترتیب تیترها درست نیست','تیترها را بدون پرش H1، H2، H3 بچینید.'],
+ 'html-has-lang':['زبان صفحه مشخص نیست','به تگ html ویژگی lang بدهید.'],
+ 'meta-viewport':['بزرگ‌نمایی در موبایل محدود شده','user-scalable=no را حذف کنید.'],
+ 'viewport':['صفحه برای موبایل تنظیم نشده','تگ viewport اضافه کنید.'],
+ 'target-size':['دکمه‌ها برای لمس کوچک یا نزدیک‌اند','اندازه و فاصلهٔ آن‌ها را بیشتر کنید.'],
+ 'is-on-https':['سایت کامل روی HTTPS نیست','SSL نصب و همهٔ فایل‌ها را با https بارگذاری کنید.'],
+ 'errors-in-console':['خطای جاوااسکریپت در صفحه وجود دارد','کنسول مرورگر را بررسی و خطاها را رفع کنید.'],
+ 'image-aspect-ratio':['بعضی تصاویر کشیده شده‌اند','نسبت ابعاد اصلی را حفظ کنید.'],
+ 'image-size-responsive':['بعضی تصاویر تار دیده می‌شوند','نسخهٔ با وضوح بالاتر ارائه کنید.'],
+ 'deprecations':['از امکانات منسوخ استفاده شده','کتابخانه‌ها و قالب را به‌روز کنید.']
+};
+
+function convert(json) {
+  const lh = json.lighthouseResult;
+  if (!lh || lh.runtimeError) throw new Error('گوگل نتوانست این سایت را باز کند.');
+  const items = [], categories = [], seen = new Set();
+  for (const [id, name] of Object.entries(CATS)) {
+    const cat = lh.categories[id];
+    if (!cat || cat.score === null) continue;
+    categories.push({ id, name, score: Math.round(cat.score * 100) });
+    for (const ref of cat.auditRefs) {
+      const x = lh.audits[ref.id];
+      if (!x || seen.has(ref.id) || x.score === null || ['manual', 'notApplicable', 'informative'].includes(x.scoreDisplayMode)) continue;
+      seen.add(ref.id);
+      const ok = x.score >= 0.9;
+      const t = FA[ref.id];
+      if (!ok) items.push({ cat: id, weight: ref.weight, level: x.score < 0.5 ? 'bad' : 'warn',
+        title: t ? t[0] : x.title, why: x.displayValue || '', fix: t ? t[1] : 'جزئیات این مورد را در PageSpeed Insights ببینید.' });
+      else items.push({ cat: id, weight: ref.weight, level: 'ok', title: x.title });
+    }
+  }
+  const score = Math.round(categories.reduce((s, c) => s + c.score, 0) / categories.length);
+  return { url: lh.finalDisplayedUrl || lh.finalUrl, score, categories, items, note: '' };
+}
+
+function contacts() {
+  const box = el('div', 'contacts');
+  const link = (text, href) => { const a = el('a', 'cta', text); a.href = href; box.append(a); return a; };
+  if (PHONE) link('تماس: ' + PHONE.replace(/\d/g, d => fa(+d)), 'tel:' + PHONE);
+  if (INSTAGRAM) { const a = link('اینستاگرام: \u2066' + INSTAGRAM + '\u2069', 'https://instagram.com/' + INSTAGRAM); a.target = '_blank'; a.rel = 'noopener'; }
+  return box;
+}
+
+function render(d) {
+  const out = $('out');
+  out.textContent = '';
+  const top = el('section', 'card center');
+  top.append(el('div', 'url', d.url), el('div', 'big ' + level(d.score), fa(d.score)), el('div', '', 'امتیاز کلی از ۱۰۰'));
+  const cats = el('div', 'cats');
+  d.categories.forEach(c => { const x = el('div'); x.append(el('b', level(c.score), fa(c.score)), el('span', '', c.name)); cats.append(x); });
+  top.append(cats);
+  out.append(top);
+  if (d.note) out.append(el('p', 'card warn', d.note));
+
+  const names = Object.fromEntries(d.categories.map(c => [c.id, c.name]));
+  const group = (heading, lv) => {
+    const list = d.items.filter(i => i.level === lv).sort((a, b) => b.weight - a.weight);
+    if (!list.length) return;
+    out.append(el('h2', '', heading + ' (' + fa(list.length) + ')'));
+    list.forEach(i => {
+      const c = el('article', 'card item ' + lv);
+      c.append(el('h3', '', faText(i.title)), el('span', 'tag', names[i.cat]),
+        ...(i.why ? [el('p', 'tag', '\u2066' + i.why + '\u2069')] : []), el('p', '', 'راهکار: ' + iso(i.fix)));
+      out.append(c);
+    });
+  };
+  group('مشکلات مهم', 'bad');
+  group('قابل بهبود', 'warn');
+
+  const good = d.items.filter(i => i.level === 'ok');
+  const det = el('details', 'card');
+  det.append(el('summary', 'ok', 'موارد درست (' + fa(good.length) + ')'));
+  good.forEach(i => det.append(el('div', '', '✓ ' + faText(i.title))));
+  out.append(det);
+
+  const end = el('section', 'card center');
+  const print = el('button', '', 'ذخیرهٔ گزارش (PDF)');
+  print.type = 'button';
+  print.onclick = () => window.print();
+  end.append(print);
+  end.append(el('p', '', 'برای رفع این مشکلات با ما در تماس باشید'), contacts());
+  out.append(end);
+}
+
+$('foot').append(contacts());
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const st = $('status'), b = $('b');
+  b.disabled = true; st.className = ''; st.textContent = 'در حال بررسی سایت… (ممکن است تا یک دقیقه طول بکشد)'; $('out').textContent = '';
+  try {
+    let target = $('u').value.trim();
+    if (!/^https?:\/\//i.test(target)) target = 'https://' + target;
+    const q = new URLSearchParams({ url: target, strategy: 'mobile' });
+    Object.keys(CATS).forEach(c => q.append('category', c));
+    if (API_KEY) q.set('key', API_KEY);
+    const r = await fetch('https://www.googleapis.com/pagespeedonline/v5/runPagespeed?' + q);
+    const d = await r.json();
+    if (!r.ok) throw new Error(r.status === 429 ? 'سهمیهٔ بررسی تمام شده است. کمی بعد دوباره امتحان کنید.' : 'گوگل نتوانست این سایت را بررسی کند. آدرس را بررسی کنید.');
+    st.textContent = '';
+    render(convert(d));
+  } catch (err) {
+    st.className = 'err';
+    st.textContent = /[\u0600-\u06FF]/.test(err.message) ? err.message : 'خطا در ارتباط با سرور. دوباره امتحان کنید.';
+  } finally { b.disabled = false; }
+});
+</script>
+</body>
+</html>
